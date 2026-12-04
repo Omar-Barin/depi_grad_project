@@ -1,0 +1,30 @@
+groups:
+  - name: infrastructure
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus target is down"
+          description: "Target {{ $labels.instance }} for job {{ $labels.job }} is down."
+      - alert: HighNodeCPU
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 85
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Node CPU usage is high"
+          description: "Node {{ $labels.instance }} CPU usage is above 85%."
+      - alert: LowNodeMemory
+        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Node available memory is low"
+          description: "Node {{ $labels.instance }} has less than 10% available memory."
+      - alert: LowDiskSpace
+        expr: 100 * node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Root filesystem space is low"
+          description: "Node {{ $labels.instance }} has less than 10% available space on /."
