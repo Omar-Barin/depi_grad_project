@@ -9,7 +9,8 @@ spec:
     spec:
       containers:
         - name: alert-service
-          image: ${DOCKERHUB_USER}/inventory-alert:${IMAGE_TAG}
+          image: inventory-alert:local
+          imagePullPolicy: IfNotPresent
           ports: [{containerPort: 8001}]
           envFrom: [{configMapRef: {name: inventory}}]
           readinessProbe:
