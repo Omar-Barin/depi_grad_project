@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: cadvisor}
+spec:
+  selector: {matchLabels: {app: cadvisor}}
+  template:
+    metadata: {labels: {app: cadvisor}}
+    spec:
+      containers:
+        - name: cadvisor
+          image: gcr.io/cadvisor/cadvisor:v0.49.1
+          securityContext: {privileged: true}
+          ports: [{containerPort: 8080}]
+          volumeMounts:
+            - {name: root, mountPath: /rootfs, readOnly: true}
+            - {name: run, mountPath: /var/run, readOnly: true}
+            - {name: sys, mountPath: /sys, readOnly: true}
+            - {name: docker, mountPath: /var/lib/docker, readOnly: true}
+            - {name: disk, mountPath: /dev/disk, readOnly: true}
+      volumes:
+        - {name: root, hostPath: {path: /}}
+        - {name: run, hostPath: {path: /var/run}}
+        - {name: sys, hostPath: {path: /sys}}
+        - {name: docker, hostPath: {path: /var/lib/docker}}
+        - {name: disk, hostPath: {path: /dev/disk}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cadvisor}
+spec:
+  selector: {app: cadvisor}
+  ports: [{port: 8080}]

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: inventory}
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: inventory_management
+  POSTGRES_DB: inventory_management
+  BACKEND_URL: http://server:8000
+  CHECK_INTERVAL: "15"
+  LOW_STOCK_THRESHOLD: "10"
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: inventory}
+type: Opaque
+stringData:
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  DB_USER: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+  GRAFANA_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+  GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}

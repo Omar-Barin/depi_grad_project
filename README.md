@@ -59,3 +59,15 @@ Manual stock tracking makes it easy to miss low inventory or over-order items. T
 4. **Configure the Server**: Put the EC2 public IP and `.pem` key path in `ansible/hosts.ini`, run the Ansible playbook in `ansible/`, and copy the printed Jenkins initial admin password.
 5. **Configure Jenkins & Deploy**: Open Jenkins on port `8080`, complete setup, add `dockerhub-creds` (username/password) and `inventory-env` (secret file `.env`) in Jenkins Credentials, create a Pipeline job pointing to `Jenkinsfile`, and connect your GitHub repository webhook to `http://<EC2_IP>:8080/github-webhook/`.
 6. **Live Endpoints**: Once the pipeline runs, access the application on port `80`, Prometheus on port `9090`, Grafana on port `3001`, and Jenkins on port `8080`.
+
+## Kubernetes
+
+The manifests in `k8s/` deploy the app, PostgreSQL, Prometheus, Grafana, Node Exporter, cAdvisor, kube-state-metrics, and PostgreSQL Exporter. They expect a cluster with an Ingress controller and a default StorageClass. PostgreSQL data is stored in a 2Gi PVC. Monitoring services are internal ClusterIP services; access them with `kubectl port-forward` rather than exposing them publicly. Kubernetes Dashboard is not installed.
+
+Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `DOCKERHUB_USER`, and `IMAGE_TAG` in the deployment environment, then render and apply the files, for example:
+
+```sh
+for f in k8s/*.yaml; do envsubst < "$f"; done | kubectl apply -f -
+```
+
+The deployment tag must match images already pushed to Docker Hub. Access the app through the configured Ingress; use `kubectl port-forward service/grafana 3001:3000` or `kubectl port-forward service/prometheus 9090:9090` for monitoring. Use `kubectl logs` and `kubectl logs --previous` to inspect current and previous container logs; `kubectl describe pod` and `kubectl get events` help diagnose scheduling and startup failures. For a secure Dashboard-like view, use `kubectl proxy` from an authenticated operator workstation rather than deploying a publicly reachable dashboard.

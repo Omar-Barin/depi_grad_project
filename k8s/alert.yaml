@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: alert-service}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: alert-service}}
+  template:
+    metadata: {labels: {app: alert-service}}
+    spec:
+      containers:
+        - name: alert-service
+          image: ${DOCKERHUB_USER}/inventory-alert:${IMAGE_TAG}
+          ports: [{containerPort: 8001}]
+          envFrom: [{configMapRef: {name: inventory}}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8001}
+          livenessProbe:
+            httpGet: {path: /health, port: 8001}
