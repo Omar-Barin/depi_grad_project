@@ -9,19 +9,23 @@ spec:
       containers:
         - name: cadvisor
           image: gcr.io/cadvisor/cadvisor:v0.49.1
-          securityContext: {privileged: true}
+          args: ["--containerd=/run/k3s/containerd/containerd.sock", "--containerd-namespace=k8s.io"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           ports: [{containerPort: 8080}]
           volumeMounts:
             - {name: root, mountPath: /rootfs, readOnly: true}
-            - {name: run, mountPath: /var/run, readOnly: true}
             - {name: sys, mountPath: /sys, readOnly: true}
-            - {name: docker, mountPath: /var/lib/docker, readOnly: true}
+            - {name: data, mountPath: /var/lib/rancher/k3s/agent/containerd, readOnly: true}
+            - {name: socket, mountPath: /run/k3s/containerd/containerd.sock, readOnly: true}
             - {name: disk, mountPath: /dev/disk, readOnly: true}
       volumes:
         - {name: root, hostPath: {path: /}}
-        - {name: run, hostPath: {path: /var/run}}
         - {name: sys, hostPath: {path: /sys}}
-        - {name: docker, hostPath: {path: /var/lib/docker}}
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/agent/containerd}}
+        - {name: socket, hostPath: {path: /run/k3s/containerd/containerd.sock, type: Socket}}
         - {name: disk, hostPath: {path: /dev/disk}}
 ---
 apiVersion: v1

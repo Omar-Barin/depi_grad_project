@@ -9,7 +9,8 @@ spec:
     spec:
       containers:
         - name: exporter
-          image: prometheuscommunity/postgres-exporter:v0.15.0
+          image: prometheuscommunity/postgres-exporter:v0.17.1
+          args: ["--collector.stat_checkpointer"]
           envFrom:
             - secretRef: {name: inventory}
             - configMapRef: {name: inventory}
