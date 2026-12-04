@@ -59,3 +59,13 @@ Manual stock tracking makes it easy to miss low inventory or over-order items. T
 4. **Configure the Server**: Put the EC2 public IP and `.pem` key path in `ansible/hosts.ini`, run the Ansible playbook in `ansible/`, and copy the printed Jenkins initial admin password.
 5. **Configure Jenkins & Deploy**: Open Jenkins on port `8080`, complete setup, add `dockerhub-creds` (username/password) and `inventory-env` (secret file `.env`) in Jenkins Credentials, create a Pipeline job pointing to `Jenkinsfile`, and connect your GitHub repository webhook to `http://<EC2_IP>:8080/github-webhook/`.
 6. **Live Endpoints**: Once the pipeline runs, access the application on port `80`, Prometheus on port `9090`, Grafana on port `3001`, and Jenkins on port `8080`.
+
+## Kubernetes
+
+The application and monitoring workloads run on the K3s cluster using containerd and Traefik Ingress. The `server`, `client`, and `alert-service` Deployments provide the application; PostgreSQL runs with a 2Gi PersistentVolumeClaim. ClusterIP Services connect the workloads. `inventory` ConfigMap provides non-secret settings, while the `inventory` Secret supplies credentials. The `inventory` Ingress routes user traffic to the client. Grafana and Prometheus are internal Services.
+
+The monitoring stack includes Prometheus, Grafana, Node Exporter, cAdvisor, kube-state-metrics, and PostgreSQL Exporter. Prometheus scrapes application and infrastructure metrics and loads the configured alert rules. Grafana provisions the Prometheus datasource and two dashboards: the application dashboard and **Smart Inventory - Infrastructure & Kubernetes**. Alert rules are loaded; Alertmanager notifications are not configured.
+
+Based on the latest cluster verification, all deployed application and monitoring services are running successfully. Application endpoints were tested and returned HTTP 200. Both Grafana dashboards are provisioned and displaying actual metrics. The `alert-service` Kubernetes rollback test completed successfully, and the API continued returning HTTP 200 afterward. This test does not establish that rollback between different application image versions was tested.
+
+Application and monitoring access is through the configured Ingress or local port-forwarding to the internal Services, for example `kubectl port-forward service/grafana 3001:3000` and `kubectl port-forward service/prometheus 9090:9090`. Inspect workload logs with `kubectl logs` and `kubectl logs --previous`; use `kubectl describe pod` and `kubectl get events` to diagnose startup or scheduling issues. Kubernetes Dashboard is not deployed; use authenticated `kubectl` access for cluster administration.

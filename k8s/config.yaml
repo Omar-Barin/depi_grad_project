@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: inventory}
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: inventory_management
+  POSTGRES_DB: inventory_management
+  BACKEND_URL: http://server:8000
+  CHECK_INTERVAL: "15"
+  LOW_STOCK_THRESHOLD: "10"

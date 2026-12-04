@@ -54,7 +54,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "up",
+          "expr": "up{job=\"app\"}",
           "legendFormat": "{{job}}",
           "range": true,
           "refId": "A"
@@ -84,7 +84,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_requests_total{job=\"inventory-server\"}[1m])) by (handler, status)",
+          "expr": "sum(rate(http_requests_total{instance=\"server:8000\"}[1m])) by (handler, status)",
           "legendFormat": "{{handler}} [{{status}}]",
           "refId": "A"
         }
@@ -106,7 +106,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_requests_total{job=\"inventory-alert-service\"}[1m])) by (handler, status)",
+          "expr": "sum(rate(http_requests_total{instance=\"alert-service:8001\"}[1m])) by (handler, status)",
           "legendFormat": "{{handler}} [{{status}}]",
           "refId": "A"
         }
