@@ -14,6 +14,14 @@ spec:
           env:
             - {name: GF_SECURITY_ADMIN_USER, valueFrom: {secretKeyRef: {name: inventory, key: GRAFANA_ADMIN_USER}}}
             - {name: GF_SECURITY_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: inventory, key: GRAFANA_ADMIN_PASSWORD}}}
+          volumeMounts:
+            - {name: datasource, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: dashboards, mountPath: /etc/grafana/provisioning/dashboards}
+      volumes:
+        - name: datasource
+          configMap: {name: grafana-datasource}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
 ---
 apiVersion: v1
 kind: Service
