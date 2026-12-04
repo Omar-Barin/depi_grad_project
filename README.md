@@ -62,12 +62,10 @@ Manual stock tracking makes it easy to miss low inventory or over-order items. T
 
 ## Kubernetes
 
-The manifests in `k8s/` deploy the app, PostgreSQL, Prometheus, Grafana, Node Exporter, cAdvisor, kube-state-metrics, and PostgreSQL Exporter. They expect a cluster with an Ingress controller and a default StorageClass. PostgreSQL data is stored in a 2Gi PVC. Monitoring services are internal ClusterIP services; access them with `kubectl port-forward` rather than exposing them publicly. Kubernetes Dashboard is not installed.
+The application and monitoring workloads run on the K3s cluster using containerd and Traefik Ingress. The `server`, `client`, and `alert-service` Deployments provide the application; PostgreSQL runs with a 2Gi PersistentVolumeClaim. ClusterIP Services connect the workloads. `inventory` ConfigMap provides non-secret settings, while the `inventory` Secret supplies credentials. The `inventory` Ingress routes user traffic to the client. Grafana and Prometheus are internal Services.
 
-Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `DOCKERHUB_USER`, and `IMAGE_TAG` in the deployment environment, then render and apply the files, for example:
+The monitoring stack includes Prometheus, Grafana, Node Exporter, cAdvisor, kube-state-metrics, and PostgreSQL Exporter. Prometheus scrapes application and infrastructure metrics and loads the configured alert rules. Grafana provisions the Prometheus datasource and two dashboards: the application dashboard and **Smart Inventory - Infrastructure & Kubernetes**. Alert rules are loaded; Alertmanager notifications are not configured.
 
-```sh
-for f in k8s/*.yaml; do envsubst < "$f"; done | kubectl apply -f -
-```
+Based on the latest cluster verification, all deployed application and monitoring services are running successfully. Application endpoints were tested and returned HTTP 200. Both Grafana dashboards are provisioned and displaying actual metrics. The `alert-service` Kubernetes rollback test completed successfully, and the API continued returning HTTP 200 afterward. This test does not establish that rollback between different application image versions was tested.
 
-The deployment tag must match images already pushed to Docker Hub. Access the app through the configured Ingress; use `kubectl port-forward service/grafana 3001:3000` or `kubectl port-forward service/prometheus 9090:9090` for monitoring. Use `kubectl logs` and `kubectl logs --previous` to inspect current and previous container logs; `kubectl describe pod` and `kubectl get events` help diagnose scheduling and startup failures. For a secure Dashboard-like view, use `kubectl proxy` from an authenticated operator workstation rather than deploying a publicly reachable dashboard.
+Application and monitoring access is through the configured Ingress or local port-forwarding to the internal Services, for example `kubectl port-forward service/grafana 3001:3000` and `kubectl port-forward service/prometheus 9090:9090`. Inspect workload logs with `kubectl logs` and `kubectl logs --previous`; use `kubectl describe pod` and `kubectl get events` to diagnose startup or scheduling issues. Kubernetes Dashboard is not deployed; use authenticated `kubectl` access for cluster administration.
