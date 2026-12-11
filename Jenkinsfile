@@ -66,6 +66,29 @@ pipeline {
                 }
             }
         }
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    echo "Waiting 30 seconds for pods and Ingress routes to settle..."
+                    sleep 30
+
+                    echo "Checking frontend dashboard..."
+                    curl -fsS http://localhost/ > /dev/null
+
+                    echo "Checking backend health and database connection..."
+                    curl -fsS http://localhost/api/health
+                    echo ""
+                    curl -fsS http://localhost/api/products > /dev/null
+
+                    echo "Checking alert service health..."
+                    curl -fsS http://localhost/alerts/health
+                    echo ""
+
+                    echo "All deployed endpoints passed smoke tests!"
+                '''
+            }
+        }
     }
 
     post {
