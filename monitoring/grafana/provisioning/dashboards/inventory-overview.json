@@ -54,7 +54,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "up{job=\"app\"}",
+          "expr": "up{job=~\"app|inventory-server|inventory-alert-service\"}",
           "legendFormat": "{{job}}",
           "range": true,
           "refId": "A"

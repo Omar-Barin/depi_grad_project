@@ -9,8 +9,8 @@ spec:
     spec:
       containers:
         - name: client
-          image: inventory-client:local
-          imagePullPolicy: IfNotPresent
+          image: ${DOCKERHUB_USER}/inventory-client:latest
+          imagePullPolicy: Always
           ports: [{containerPort: 80}]
           readinessProbe:
             httpGet: {path: /, port: 80}

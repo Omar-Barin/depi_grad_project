@@ -16,8 +16,8 @@ spec:
             - secretRef: {name: inventory}
       containers:
         - name: server
-          image: inventory-server:local
-          imagePullPolicy: IfNotPresent
+          image: ${DOCKERHUB_USER}/inventory-server:latest
+          imagePullPolicy: Always
           ports: [{containerPort: 8000}]
           envFrom:
             - configMapRef: {name: inventory}
