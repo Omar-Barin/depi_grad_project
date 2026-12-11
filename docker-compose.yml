@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-inventory_management}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -38,7 +38,7 @@ services:
           cpus: '0.50'
           memory: 512M
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
@@ -69,7 +69,7 @@ services:
           cpus: '0.25'
           memory: 256M
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       BACKEND_URL: ${BACKEND_URL:-http://server:8000}
       CHECK_INTERVAL: ${CHECK_INTERVAL:-15}
@@ -85,8 +85,8 @@ services:
       context: ./client
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
-        VITE_ALERT_API_URL: ${VITE_ALERT_API_URL:-http://localhost:8001}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_ALERT_API_URL: ${VITE_ALERT_API_URL:-/alerts}
     container_name: inventory-client
     restart: unless-stopped
     deploy:
@@ -96,7 +96,6 @@ services:
           memory: 256M
     ports:
       - "3000:80"
-      - "5173:80"
     depends_on:
       - server
     networks:
@@ -155,7 +154,7 @@ services:
           cpus: '0.10'
           memory: 128M
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     networks:
       - inventory-net
 

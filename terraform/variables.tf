@@ -22,6 +22,12 @@ variable "key_name" {
   default     = ""
 }
 
+variable "ssh_cidr" {
+  description = "CIDR block allowed for SSH access (set to your static IP/32 to restrict SSH)"
+  type        = string
+  default     = "0.0.0.0/0"
+}
+
 variable "s3_bucket_name" {
   description = "Globally unique name for the S3 bucket"
   type        = string

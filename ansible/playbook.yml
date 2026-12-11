@@ -17,15 +17,10 @@
       - jq
     exposed_ports:
       - { port: "22", proto: "tcp", comment: "SSH" }
-      - { port: "80", proto: "tcp", comment: "HTTP" }
-      - { port: "443", proto: "tcp", comment: "HTTPS" }
-      - { port: "3000", proto: "tcp", comment: "Frontend" }
-      - { port: "8000", proto: "tcp", comment: "Backend API" }
-      - { port: "8001", proto: "tcp", comment: "Alert Service" }
+      - { port: "80", proto: "tcp", comment: "HTTP (Nginx Ingress)" }
       - { port: "9090", proto: "tcp", comment: "Prometheus" }
       - { port: "3001", proto: "tcp", comment: "Grafana" }
       - { port: "8080", proto: "tcp", comment: "Jenkins" }
-      - { port: "6443", proto: "tcp", comment: "K3s API" }
 
   tasks:
     - name: Check for legacy docker.gpg from EC2 bootstrap
