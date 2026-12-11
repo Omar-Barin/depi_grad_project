@@ -6,11 +6,11 @@
 >
 > 🎓 **Instructor:** Mohamed Rahim
 >
-> ⚒️ **Technologies Used:** Docker · Docker Compose · Kubernetes (K3s) · Jenkins · Terraform · Ansible · AWS (EC2, VPC, S3) · Nginx · Traefik · Prometheus · Grafana · Node Exporter · Git & GitHub · FastAPI · PostgreSQL 17 · React (TypeScript)
+> ⚒️ **Technologies Used:** Docker · Docker Compose · Kubernetes (K3s + HPA) · Jenkins · Terraform · Ansible · AWS (EC2, VPC, S3) · Nginx · Traefik · Prometheus · Grafana · Node Exporter · cAdvisor · Git & GitHub · FastAPI · PostgreSQL 17 · React (TypeScript)
 >
 > 🎯 **Project Objectives:** Automate cloud infrastructure provisioning and server configuration, containerize all microservices, deliver zero-touch updates via CI/CD with post-deploy verification, expose the dashboard securely behind Nginx, and monitor service health and metrics in real time.
 >
-> 📦 **Project Scope :** Includes the inventory API (`server`), low-stock polling worker (`alert-service`), React/Nginx web dashboard (`client`), PostgreSQL 17 database with persistent storage, AWS Terraform IaC, Ansible server provisioning, Jenkins CI/CD pipeline, K3s manifests, and Prometheus/Grafana observability.
+> 📦 **Project Scope :** Includes the inventory API (`server`), low-stock polling worker (`alert-service`), React/Nginx web dashboard (`client`), PostgreSQL 17 database with persistent storage, AWS Terraform IaC, Ansible server provisioning, Jenkins CI/CD pipeline, K3s manifests with HPA autoscaling, and Prometheus/Grafana system & container observability.
 >
 > 📅 **Project Plan (5 Weeks):**
 > * **Week 1:** Base inventory app (`client`, `server`) and complete containerization with `alert-service`, Nginx, PostgreSQL, and `docker-compose.yml`.
@@ -38,14 +38,15 @@ flowchart LR
     subgraph EC2["AWS EC2 (Ubuntu 24.04 · m7i-flex.large)"]
         J
         subgraph K3S["K3s Kubernetes Cluster"]
-            TR["Traefik Ingress (:80)"] --> CL["Nginx Client x2 (:80)"]
-            CL -->|/api/| SV["Server API x2 (:8000)"]
+            TR["Traefik Ingress (:80)"] --> CL["Nginx Client x2..4 (:80)"]
+            CL -->|/api/| SV["Server API x2..5 (:8000)"]
             CL -->|/alerts/| AL["Alert Service (:8001)"]
             AL -->|Poll every 15s| SV
             SV --> PG["PostgreSQL 17 (2Gi PVC)"]
             PR["Prometheus (:9090)"] -->|Scrape /metrics| SV
             PR -->|Scrape /metrics| AL
-            PR -->|Scrape| NE["Node Exporter (:9100)"]
+            PR -->|System Metrics| NE["Node Exporter (:9100)"]
+            PR -->|Container Metrics| CA["cAdvisor (:8080)"]
             GR["Grafana (:3001)"] --> PR
         end
     end
@@ -64,8 +65,8 @@ flowchart LR
 ## What the User Sees
 
 * **Inventory Dashboard (`http://<EC2_IP>`):** Product table (add/edit/delete), KPI summary cards, and an auto-refreshing Low-Stock Alert Banner (`WARNING <= 10`, `CRITICAL = 0`).
-* **Grafana (`http://<EC2_IP>:3001`):** Pre-provisioned dashboard showing service uptime (`UP`/`DOWN`), API request rates, and 95th-percentile latency.
-* **Prometheus (`http://<EC2_IP>:9090`):** Live `/metrics` targets and PromQL query explorer.
+* **Grafana (`http://<EC2_IP>:3001`):** Three auto-provisioned dashboards — **Smart Inventory - System & Service Metrics** (app uptime, req/s, p95 latency), **Node Exporter Full (`#1860`)** (EC2 host CPU, RAM, disk, network), and **cAdvisor (`#25823`)** (per-container CPU, memory, and runtime stats).
+* **Prometheus (`http://<EC2_IP>:9090`):** Live `/metrics` targets, alert rules (`ServiceDown`, `HighNodeCPU`, `LowNodeMemory`, `LowDiskSpace`), and PromQL explorer.
 * **Jenkins (`http://<EC2_IP>:8080`):** Build pipeline stages, logs, and deployment verification status.
 
 ---

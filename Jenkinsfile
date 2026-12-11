@@ -53,14 +53,17 @@ pipeline {
                         set +a
                         rm -f .env.tmp
                         export DOCKERHUB_USER="$DOCKERHUB_CREDS_USR"
+                        ENVSUBST_VARS='${DOCKERHUB_USER} ${POSTGRES_USER} ${POSTGRES_PASSWORD} ${POSTGRES_DB} ${DB_HOST} ${DB_PORT} ${BACKEND_URL} ${CHECK_INTERVAL} ${LOW_STOCK_THRESHOLD} ${GRAFANA_ADMIN_USER} ${GRAFANA_ADMIN_PASSWORD}'
 
-                        for f in k8s/*.yaml; do printf '\\n---\\n'; envsubst < "$f"; done | kubectl apply -f -
+                        kubectl delete deployment node-exporter --ignore-not-found=true
+                        for f in k8s/*.yaml; do printf '\\n---\\n'; envsubst "$ENVSUBST_VARS" < "$f"; done | kubectl apply -f -
 
                         kubectl rollout status deployment/postgres --timeout=120s
-                        kubectl rollout restart deployment/server deployment/alert-service deployment/client deployment/grafana
+                        kubectl rollout restart deployment/server deployment/alert-service deployment/client deployment/prometheus deployment/grafana
                         kubectl rollout status deployment/server --timeout=120s
                         kubectl rollout status deployment/alert-service --timeout=120s
                         kubectl rollout status deployment/client --timeout=120s
+                        kubectl rollout status deployment/prometheus --timeout=120s
                         kubectl rollout status deployment/grafana --timeout=120s
                     '''
                 }
