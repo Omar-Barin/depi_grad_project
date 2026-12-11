@@ -54,7 +54,17 @@ pipeline {
                         rm -f .env.tmp
                         export DOCKERHUB_USER="$DOCKERHUB_CREDS_USR"
 
-                        for f in k8s/*.yaml; do printf '\\n---\\n'; envsubst < "$f"; done | kubectl apply -f -
+                        for f in k8s/*.yaml; do
+                            printf '\\n---\\n'
+                            case "$f" in
+                                k8s/secret.yaml)
+                                    envsubst '${POSTGRES_USER} ${POSTGRES_PASSWORD} ${GRAFANA_ADMIN_USER} ${GRAFANA_ADMIN_PASSWORD}' < "$f"
+                                    ;;
+                                *)
+                                    envsubst '${DOCKERHUB_USER}' < "$f"
+                                    ;;
+                            esac
+                        done | kubectl apply -f -
 
                         kubectl rollout status deployment/postgres --timeout=120s
                         kubectl rollout restart deployment/server deployment/alert-service deployment/client deployment/grafana

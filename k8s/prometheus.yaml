@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: prometheus}
+data:
+  prometheus.yml: |
+    global: {scrape_interval: 15s}
+    rule_files: [/etc/prometheus/alert-rules.yml]
+    scrape_configs:
+      - job_name: prometheus
+        static_configs: [{targets: [localhost:9090]}]
+      - job_name: app
+        metrics_path: /metrics
+        static_configs: [{targets: [server:8000, alert-service:8001]}]
+      - job_name: kube-state-metrics
+        static_configs: [{targets: [kube-state-metrics:8080]}]
+      - job_name: node-exporter
+        static_configs: [{targets: [node-exporter:9100]}]
+      - job_name: cadvisor
+        static_configs: [{targets: [cadvisor:8080]}]
+      - job_name: postgres
+        static_configs: [{targets: [postgres-exporter:9187]}]
+  alert-rules.yml: |
+    groups:
+      - name: infrastructure
+        rules:
+          - alert: ServiceDown
+            expr: up == 0
+            labels: {severity: critical}
+            annotations:
+              summary: "Prometheus target is down"
+              description: "Target {{ $labels.instance }} for job {{ $labels.job }} is down."
+          - alert: HighNodeCPU
+            expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 85
+            for: 5m
+            labels: {severity: warning}
+            annotations:
+              summary: "Node CPU usage is high"
+              description: "Node {{ $labels.instance }} CPU usage is above 85%."
+          - alert: LowNodeMemory
+            expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+            for: 5m
+            labels: {severity: warning}
+            annotations:
+              summary: "Node available memory is low"
+              description: "Node {{ $labels.instance }} has less than 10% available memory."
+          - alert: LowDiskSpace
+            expr: 100 * node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 10
+            for: 5m
+            labels: {severity: warning}
+            annotations:
+              summary: "Root filesystem space is low"
+              description: "Node {{ $labels.instance }} has less than 10% available space on /."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: prometheus}}
+  template:
+    metadata: {labels: {app: prometheus}}
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.54.1
+          args: ["--config.file=/etc/prometheus/prometheus.yml"]
+          ports: [{containerPort: 9090}]
+          volumeMounts: [{name: config, mountPath: /etc/prometheus}]
+      volumes: [{name: config, configMap: {name: prometheus}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus}
+spec:
+  type: LoadBalancer
+  selector: {app: prometheus}
+  ports: [{port: 9090, targetPort: 9090}]
