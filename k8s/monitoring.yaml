@@ -8,6 +8,9 @@ data:
       scrape_interval: 5s
       evaluation_interval: 5s
 
+    rule_files:
+      - '/etc/prometheus/alert-rules.yml'
+
     scrape_configs:
       - job_name: 'prometheus'
         static_configs:
@@ -35,6 +38,62 @@ data:
             labels:
               service: 'node-exporter'
               env: 'k8s'
+
+      - job_name: 'cadvisor'
+        static_configs:
+          - targets: ['cadvisor:8080']
+            labels:
+              service: 'cadvisor'
+              env: 'k8s'
+        metric_relabel_configs:
+          - source_labels: [container_label_io_kubernetes_container_name]
+            regex: 'POD'
+            action: drop
+          - source_labels: [container_label_io_kubernetes_pod_name, container_label_io_kubernetes_container_name]
+            separator: '/'
+            regex: '(.+)/(.+)'
+            target_label: name
+            replacement: '$1/$2'
+
+  alert-rules.yml: |
+    groups:
+      - name: system-and-service-alerts
+        rules:
+          - alert: ServiceDown
+            expr: up == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Target {{ $labels.job }} is down"
+              description: "Prometheus target {{ $labels.instance }} (job {{ $labels.job }}) has been unreachable for 1 minute."
+
+          - alert: HighNodeCPU
+            expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 85
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High CPU usage on {{ $labels.instance }}"
+              description: "CPU usage is above 85% for 5 minutes."
+
+          - alert: LowNodeMemory
+            expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Low memory on {{ $labels.instance }}"
+              description: "Available memory is below 10%."
+
+          - alert: LowDiskSpace
+            expr: 100 * node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 10
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Low root disk space on {{ $labels.instance }}"
+              description: "Available space on / is below 10%."
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -69,8 +128,7 @@ spec:
               memory: "256Mi"
           volumeMounts:
             - name: prometheus-config-vol
-              mountPath: /etc/prometheus/prometheus.yml
-              subPath: prometheus.yml
+              mountPath: /etc/prometheus
       volumes:
         - name: prometheus-config-vol
           configMap:
@@ -89,13 +147,12 @@ spec:
       targetPort: 9090
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: DaemonSet
 metadata:
   name: node-exporter
   labels:
     app: node-exporter
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: node-exporter
@@ -104,9 +161,16 @@ spec:
       labels:
         app: node-exporter
     spec:
+      hostNetwork: true
+      hostPID: true
       containers:
         - name: node-exporter
           image: prom/node-exporter:v1.8.2
+          args:
+            - "--path.procfs=/host/proc"
+            - "--path.sysfs=/host/sys"
+            - "--path.rootfs=/host"
+            - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)"
           ports:
             - containerPort: 9100
           resources:
@@ -116,6 +180,27 @@ spec:
             limits:
               cpu: "100m"
               memory: "128Mi"
+          volumeMounts:
+            - name: proc
+              mountPath: /host/proc
+              readOnly: true
+            - name: sys
+              mountPath: /host/sys
+              readOnly: true
+            - name: root
+              mountPath: /host
+              readOnly: true
+              mountPropagation: HostToContainer
+      volumes:
+        - name: proc
+          hostPath:
+            path: /proc
+        - name: sys
+          hostPath:
+            path: /sys
+        - name: root
+          hostPath:
+            path: /
 ---
 apiVersion: v1
 kind: Service
@@ -128,6 +213,88 @@ spec:
   ports:
     - port: 9100
       targetPort: 9100
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cadvisor
+  labels:
+    app: cadvisor
+spec:
+  selector:
+    matchLabels:
+      app: cadvisor
+  template:
+    metadata:
+      labels:
+        app: cadvisor
+    spec:
+      containers:
+        - name: cadvisor
+          image: gcr.io/cadvisor/cadvisor:v0.49.1
+          args:
+            - "--containerd=/run/k3s/containerd/containerd.sock"
+            - "--containerd-namespace=k8s.io"
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: rootfs
+              mountPath: /rootfs
+              readOnly: true
+            - name: sys
+              mountPath: /sys
+              readOnly: true
+            - name: containerd-data
+              mountPath: /var/lib/rancher/k3s/agent/containerd
+              readOnly: true
+            - name: containerd-sock
+              mountPath: /run/k3s/containerd/containerd.sock
+              readOnly: true
+            - name: disk
+              mountPath: /dev/disk
+              readOnly: true
+      volumes:
+        - name: rootfs
+          hostPath:
+            path: /
+        - name: sys
+          hostPath:
+            path: /sys
+        - name: containerd-data
+          hostPath:
+            path: /var/lib/rancher/k3s/agent/containerd
+        - name: containerd-sock
+          hostPath:
+            path: /run/k3s/containerd/containerd.sock
+            type: Socket
+        - name: disk
+          hostPath:
+            path: /dev/disk
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadvisor
+spec:
+  type: ClusterIP
+  selector:
+    app: cadvisor
+  ports:
+    - port: 8080
+      targetPort: 8080
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -144,177 +311,6 @@ data:
         url: http://prometheus:9090
         isDefault: true
         editable: true
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: grafana-dashboards
-data:
-  dashboard-provider.yml: |
-    apiVersion: 1
-    providers:
-      - name: 'Inventory Dashboards'
-        orgId: 1
-        folder: 'Inventory'
-        type: file
-        disableDeletion: false
-        editable: true
-        options:
-          path: /etc/grafana/provisioning/dashboards
-  inventory-overview.json: |
-    {
-      "annotations": {
-        "list": []
-      },
-      "editable": true,
-      "fiscalYearStartMonth": 0,
-      "graphTooltip": 0,
-      "id": null,
-      "links": [],
-      "liveNow": false,
-      "panels": [
-        {
-          "collapsed": false,
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
-          "id": 1,
-          "title": "Service Status & Health",
-          "type": "row"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "mappings": [
-                { "options": { "0": { "color": "red", "text": "DOWN" }, "1": { "color": "green", "text": "UP" } }, "type": "value" }
-              ],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  { "color": "red", "value": null },
-                  { "color": "green", "value": 1 }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": { "h": 5, "w": 24, "x": 0, "y": 1 },
-          "id": 2,
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "justifyMode": "center",
-            "orientation": "vertical",
-            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-            "text": {
-              "titleSize": 16,
-              "valueSize": 36
-            },
-            "textMode": "value_and_name",
-            "wideLayout": false
-          },
-          "pluginVersion": "11.2.0",
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "editorMode": "code",
-              "expr": "up",
-              "legendFormat": "{{job}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Services Uptime Status",
-          "type": "stat"
-        },
-        {
-          "collapsed": false,
-          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 },
-          "id": 3,
-          "title": "Microservices Traffic & Performance",
-          "type": "row"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "custom": { "drawStyle": "line", "lineInterpolation": "smooth" },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
-          "id": 4,
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "sum(rate(http_requests_total{job=\"inventory-server\"}[1m])) by (handler, status)",
-              "legendFormat": "{{handler}} [{{status}}]",
-              "refId": "A"
-            }
-          ],
-          "title": "Backend API Request Rate (req/sec)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "custom": { "drawStyle": "line", "lineInterpolation": "smooth" },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
-          "id": 5,
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "sum(rate(http_requests_total{job=\"inventory-alert-service\"}[1m])) by (handler, status)",
-              "legendFormat": "{{handler}} [{{status}}]",
-              "refId": "A"
-            }
-          ],
-          "title": "Alert Service Request Rate (req/sec)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": {
-            "defaults": {
-              "custom": { "drawStyle": "line", "lineInterpolation": "smooth" },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 15 },
-          "id": 6,
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le, handler))",
-              "legendFormat": "p95 - {{handler}}",
-              "refId": "A"
-            }
-          ],
-          "title": "HTTP Latency (95th Percentile)",
-          "type": "timeseries"
-        }
-      ],
-      "schemaVersion": 39,
-      "tags": ["inventory", "microservices", "depi"],
-      "time": {
-        "from": "now-15m",
-        "to": "now"
-      },
-      "timepicker": {
-        "refresh_intervals": ["5s", "10s", "30s", "1m"]
-      },
-      "timezone": "browser",
-      "title": "Smart Inventory - System & Service Metrics",
-      "uid": "smart-inventory-overview",
-      "version": 1
-    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -367,8 +363,12 @@ spec:
           configMap:
             name: grafana-datasource
         - name: grafana-dashboards-vol
-          configMap:
-            name: grafana-dashboards
+          projected:
+            sources:
+              - configMap:
+                  name: grafana-dashboards
+              - configMap:
+                  name: grafana-node-dashboard
 ---
 apiVersion: v1
 kind: Service

@@ -2,6 +2,9 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+rule_files:
+  - 'alert-rules.yml'
+
 scrape_configs:
   - job_name: 'prometheus'
     static_configs:
@@ -28,4 +31,11 @@ scrape_configs:
       - targets: ['node-exporter:9100']
         labels:
           service: 'node-exporter'
+          env: 'dev'
+
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+        labels:
+          service: 'cadvisor'
           env: 'dev'
